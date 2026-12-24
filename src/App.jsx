@@ -581,4 +581,81 @@ export default function App() {
                       >
                         Join Game
                       </button>
+                                          </form>
+                  </>
+                )}
+
+                <div className="stats-strip">
+                  <div>
+                    <strong>{myStats.wins}</strong>
+                    <span>Wins</span>
+                  </div>
+                  <div>
+                    <strong>{myStats.losses}</strong>
+                    <span>Losses</span>
+                  </div>
+                  <div>
+                    <strong>{myStats.draws}</strong>
+                    <span>Draws</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'leaderboard' && (
+              <div className="card list-card">
+                <h2>Colleagues Leaderboard</h2>
+                {leaderboard.length === 0 ? (
+                  <p className="empty-state">No matches recorded yet. Play a game to claim #1!</p>
+                ) : (
+                  <div className="lb-list">
+                    {leaderboard.map((entry, idx) => {
+                      const av = getAvatar(entry.avatar);
+                      return (
+                        <div key={entry.id} className="lb-row">
+                          <span className="rank">#{idx + 1}</span>
+                          <span className="lb-avatar" style={{ backgroundColor: av.bg }}>
+                            {av.emoji}
+                          </span>
+                          <span className="lb-name">{entry.name || 'Player'}</span>
+                          <span className="lb-score">
+                            {entry.wins || 0}W / {entry.losses || 0}L
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'history' && (
+              <div className="card list-card">
+                <h2>Recent Match History</h2>
+                {history.length === 0 ? (
+                  <p className="empty-state">Your finished matches will appear here.</p>
+                ) : (
+                  <div className="lb-list">
+                    {history.map((item) => (
+                      <div key={item.id} className="lb-row">
+                        <span className={`outcome-pill ${item.outcome}`}>
+                          {item.outcome.toUpperCase()}
+                        </span>
+                        <span className="lb-name">
+                          vs {item.opponent} <small>({item.as})</small>
+                        </span>
+                        <span className="lb-room">#{item.roomId}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
+
   
