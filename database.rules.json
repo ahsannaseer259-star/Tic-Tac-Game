@@ -1,0 +1,49 @@
+{
+  "rules": {
+    "rooms": {
+      ".indexOn": ["status", "updatedAt"],
+      "$roomId": {
+        ".read": true,
+        ".write": "auth != null && (!data.exists() || data.child('players/X/uid').val() === auth.uid || data.child('players/O/uid').val() === auth.uid || (!data.child('players/O').exists() && newData.child('players/O/uid').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['board', 'currentTurn', 'status', 'createdAt', 'updatedAt', 'players', 'scores'])",
+        "board": {
+          "$idx": {
+            ".validate": "($idx === '0' || $idx === '1' || $idx === '2' || $idx === '3' || $idx === '4' || $idx === '5' || $idx === '6' || $idx === '7' || $idx === '8') && (newData.val() === '' || newData.val() === 'X' || newData.val() === 'O') && (data.val() === '' || data.val() === null || newData.val() === data.val() || (newData.parent().parent().child('status').val() === 'playing' && data.parent().parent().child('status').val() !== 'playing'))"
+          }
+        },
+        "currentTurn": {
+          ".validate": "newData.val() === 'X' || newData.val() === 'O'"
+        },
+        "status": {
+          ".validate": "newData.val() === 'waiting' || newData.val() === 'playing' || newData.val() === 'finished' || newData.val() === 'abandoned'"
+        },
+        "players": {
+          "X": {
+            ".validate": "!data.exists() || newData.child('uid').val() === data.child('uid').val()"
+          },
+          "O": {
+            ".validate": "!data.exists() || newData.child('uid').val() === data.child('uid').val()"
+          }
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "matchmaking": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['uid', 'name', 'avatar', 'createdAt'])"
+      }
+    },
+    "leaderboard": {
+      ".read": true,
+      ".indexOn": ["wins"],
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'avatar', 'wins', 'losses', 'draws', 'updatedAt']) && newData.child('wins').isNumber() && newData.child('losses').isNumber() && newData.child('draws').isNumber()"
+      }
+    }
+  }
+}
