@@ -169,15 +169,13 @@ export function useGameRoom({ nickname, avatar }) {
         else if (data.players?.O?.uid === uid) detectedRole = 'O';
         setRole(detectedRole);
 
-        // Attach online presence + automatic disconnect marker
-        if (detectedRole === 'X' || detectedRole === 'O') {
+               // Attach online presence only once (prevents infinite update loop!)
+        if ((detectedRole === 'X' || detectedRole === 'O') && data.players?.[detectedRole]?.online !== true) {
           const onlineRef = ref(db, `rooms/${roomId}/players/${detectedRole}/online`);
-          const lastSeenRef = ref(db, `rooms/${roomId}/players/${detectedRole}/lastSeen`);
           set(onlineRef, true).catch(() => {});
-          set(lastSeenRef, Date.now()).catch(() => {});
           onDisconnect(onlineRef).set(false).catch(() => {});
-          onDisconnect(lastSeenRef).set(Date.now()).catch(() => {});
         }
+
 
         if (data.status === 'finished' && data.winner && detectedRole !== 'spectator') {
           recordResult(data, detectedRole, roomId);
