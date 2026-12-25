@@ -329,53 +329,56 @@ export function useGameRoom({ nickname, avatar }) {
   );
 
   // Make a validated atomic move
+    // Make a validated move
   const makeMove = useCallback(
     async (index) => {
-      if (!db || !roomId || !uid || !role || role === 'spectator') return false;
-      const roomRef = ref(db, `rooms/${roomId}`);
+      if (!db || !roomId || !uid || !role || role === 'spectator' || !room) return false;
+      if (room.status !== 'playing') return false;
+      if (room.currentTurn !== role) return false;
+
+      const rawBoard = room.board || createEmptyBoard();
+      const board = Array.from({ length: 9 }, (_, i) => {
+        const val = Array.isArray(rawBoard) ? rawBoard[i] : rawBoard[String(i)];
+        return val === 'X' || val === 'O' ? val : '';
+      });
+
+      if (board[index] === 'X' || board[index] === 'O') return false;
+
+      board[index] = role;
+      const now = Date.now();
+      const updates = {
+        board,
+        updatedAt: now,
+        expiresAt: now + ROOM_TTL_MS,
+      };
+
+      const { winner, line } = checkWinner(board);
+      if (winner) {
+        updates.status = 'finished';
+        updates.winner = winner;
+        updates.winLine = line || [];
+        updates.rematch = { X: false, O: false };
+        const scores = room.scores || { X: 0, O: 0, draws: 0 };
+        if (winner === 'draw') {
+          updates.scores = { ...scores, draws: (scores.draws || 0) + 1 };
+        } else {
+          updates.scores = { ...scores, [winner]: (scores[winner] || 0) + 1 };
+        }
+      } else {
+        updates.currentTurn = role === 'X' ? 'O' : 'X';
+      }
+
       try {
-        const tx = await runTransaction(roomRef, (current) => {
-          if (!current) return current;
-          if (current.status !== 'playing') return;
-          if (current.currentTurn !== role) return;
-          if (current.players?.[role]?.uid !== uid) return;
-
-          const board = Array.isArray(current.board)
-            ? [...current.board]
-            : Object.values(current.board || createEmptyBoard());
-          if (board[index] !== '') return;
-
-          board[index] = role;
-          current.board = board;
-          current.updatedAt = Date.now();
-          current.expiresAt = Date.now() + ROOM_TTL_MS;
-
-          const { winner, line } = checkWinner(board);
-          if (winner) {
-            current.status = 'finished';
-            current.winner = winner;
-            current.winLine = line || [];
-            current.rematch = { X: false, O: false };
-            const scores = current.scores || { X: 0, O: 0, draws: 0 };
-            if (winner === 'draw') {
-              current.scores = { ...scores, draws: (scores.draws || 0) + 1 };
-            } else {
-              current.scores = { ...scores, [winner]: (scores[winner] || 0) + 1 };
-            }
-          } else {
-            current.currentTurn = role === 'X' ? 'O' : 'X';
-          }
-          return current;
-        });
-        return tx.committed;
+        await update(ref(db, `rooms/${roomId}`), updates);
+        return true;
       } catch (err) {
         setError(`Move failed: ${err.message}`);
         return false;
       }
     },
-    [roomId, uid, role]
+    [roomId, uid, role, room]
   );
-
+  
   // Request or execute rematch
   const requestRematch = useCallback(async () => {
     if (!db || !roomId || !uid || !role || role === 'spectator') return;
