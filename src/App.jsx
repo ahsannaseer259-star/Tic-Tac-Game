@@ -17,6 +17,8 @@ import {
   Sparkles,
   Plus,
   LogIn,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import {
   AVATARS,
@@ -27,6 +29,7 @@ import {
   sound,
 } from './gameLogic';
 import { useGameRoom } from './hooks/useGameRoom';
+import { useVoiceChat } from './hooks/useVoiceChat';
 
 function getAvatar(id) {
   return AVATARS.find((a) => a.id === id) || AVATARS[0];
@@ -82,6 +85,14 @@ export default function App() {
     leaveRoom,
     findRandomOpponent,
   } = useGameRoom({ nickname, avatar });
+
+  const { micOn, toggleMic, remoteAudioRef, voiceError } = useVoiceChat(roomId, role);
+
+  useEffect(() => {
+    if (voiceError) {
+      setError(voiceError);
+    }
+  }, [voiceError, setError]);
 
   useEffect(() => {
     sound.muted = muted;
@@ -298,6 +309,9 @@ export default function App() {
 
         {toast && <div className="toast">{toast}</div>}
 
+        {/* Hidden audio element for remote player's voice */}
+        <audio ref={remoteAudioRef} autoPlay playsInline />
+
         {/* GAME SCREEN */}
         {room && roomId ? (
           <section className="card game-card">
@@ -307,6 +321,16 @@ export default function App() {
                 {role === 'spectator' && <span className="spectator-chip">Spectator</span>}
               </div>
               <div className="room-meta-actions">
+                {(role === 'X' || role === 'O') && (
+                  <button
+                    className="mini-btn"
+                    onClick={toggleMic}
+                    aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'}
+                  >
+                    {micOn ? <Mic size={14} /> : <MicOff size={14} />}
+                    {micOn ? 'Mic On' : 'Mic Off'}
+                  </button>
+                )}
                 <button className="mini-btn" onClick={handleCopyLink}>
                   {copied ? <Check size={14} /> : <Copy size={14} />}
                   {copied ? 'Copied' : 'Copy Link'}
@@ -581,7 +605,7 @@ export default function App() {
                       >
                         Join Game
                       </button>
-                                          </form>
+                    </form>
                   </>
                 )}
 
@@ -657,5 +681,3 @@ export default function App() {
     </div>
   );
 }
-
-  
