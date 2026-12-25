@@ -328,13 +328,11 @@ export function useGameRoom({ nickname, avatar }) {
     [uid, nickname, avatar]
   );
 
-  // Make a validated atomic move
-    // Make a validated move
+    // Make an instant validated move (Optimistic UI + fast sync)
   const makeMove = useCallback(
     async (index) => {
       if (!db || !roomId || !uid || !role || role === 'spectator' || !room) return false;
-      if (room.status !== 'playing') return false;
-      if (room.currentTurn !== role) return false;
+      if (room.status !== 'playing' || room.currentTurn !== role) return false;
 
       const rawBoard = room.board || createEmptyBoard();
       const board = Array.from({ length: 9 }, (_, i) => {
@@ -346,40 +344,60 @@ export function useGameRoom({ nickname, avatar }) {
 
       board[index] = role;
       const now = Date.now();
-      const updates = {
+      const nextState = {
+        ...room,
         board,
+        updatedAt: now,
+        expiresAt: now + ROOM_TTL_MS,
+      };
+      const updates = {
+        [`board/${index}`]: role,
         updatedAt: now,
         expiresAt: now + ROOM_TTL_MS,
       };
 
       const { winner, line } = checkWinner(board);
       if (winner) {
+        const scores = room.scores || { X: 0, O: 0, draws: 0 };
+        const nextScores =
+          winner === 'draw'
+            ? { ...scores, draws: (scores.draws || 0) + 1 }
+            : { ...scores, [winner]: (scores[winner] || 0) + 1 };
+
+        nextState.status = 'finished';
+        nextState.winner = winner;
+        nextState.winLine = line || [];
+        nextState.rematch = { X: false, O: false };
+        nextState.scores = nextScores;
+
         updates.status = 'finished';
         updates.winner = winner;
         updates.winLine = line || [];
         updates.rematch = { X: false, O: false };
-        const scores = room.scores || { X: 0, O: 0, draws: 0 };
-        if (winner === 'draw') {
-          updates.scores = { ...scores, draws: (scores.draws || 0) + 1 };
-        } else {
-          updates.scores = { ...scores, [winner]: (scores[winner] || 0) + 1 };
-        }
+        updates.scores = nextScores;
       } else {
-        updates.currentTurn = role === 'X' ? 'O' : 'X';
+        const nextTurn = role === 'X' ? 'O' : 'X';
+        nextState.currentTurn = nextTurn;
+        updates.currentTurn = nextTurn;
       }
 
+      // 1) Show X/O instantly on your own screen
+      const previousRoom = room;
+      setRoom(nextState);
+
+      // 2) Send only the tapped cell to Firebase for fast sync
       try {
         await update(ref(db, `rooms/${roomId}`), updates);
         return true;
       } catch (err) {
+        setRoom(previousRoom);
         setError(`Move failed: ${err.message}`);
         return false;
       }
     },
     [roomId, uid, role, room]
   );
-  
-  // Request or execute rematch
+
   const requestRematch = useCallback(async () => {
     if (!db || !roomId || !uid || !role || role === 'spectator') return;
     const roomRef = ref(db, `rooms/${roomId}`);
